@@ -1,0 +1,171 @@
+<!doctype html>
+<!--
+  AI Skills Manager cover shots, 1920x1200 (images/cover-*.png). Render one at a time with
+  ?cover=library|updates|context
+  (served over http from images/ so the screenshots load), then screenshot the viewport.
+  Sources are the 1920x1200 captures in images/; crops and callout coordinates
+  are in those images' pixels.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>AI Skills Manager covers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600&family=Geist:wght@400;500&family=Geist+Mono:wght@500;600&display=block" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0e0c14;
+    --paper: #f4f1fb;
+    --muted: #a7a2b8;
+    --faint: #6a6580;
+    --violet: #7c3aed;
+    --violet-2: #a78bfa;
+    --pink: #f9a8d4;
+    --rule: #26222f;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1920px; height: 1200px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(900px 700px at 100% 0%, rgba(124, 58, 237, 0.28), transparent 70%),
+      radial-gradient(700px 600px at 100% 100%, rgba(249, 168, 212, 0.14), transparent 70%),
+      var(--ink);
+    color: var(--paper);
+    font-family: "Geist", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    position: relative;
+  }
+  /* A faint dot grid, like a library shelf of tiny items, fading out to the right. */
+  body::before {
+    content: "";
+    position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(244, 241, 251, 0.09) 1.5px, transparent 1.6px);
+    background-size: 32px 32px;
+    mask-image: linear-gradient(to right, #000 0 35%, transparent 65%);
+    pointer-events: none;
+  }
+  .copy { position: absolute; left: 112px; top: 96px; width: 660px; z-index: 2; }
+  .kicker { display: flex; align-items: center; gap: 16px; font: 600 20px/1 "Geist Mono", monospace; letter-spacing: 0.14em; text-transform: uppercase; }
+  .tag { background: var(--violet); color: #fff; padding: 9px 14px 8px; border-radius: 999px; }
+  .ver { color: var(--muted); font-weight: 500; }
+  h1 {
+    margin-top: 44px;
+    font: 600 112px/1.04 "Sora", sans-serif;
+    letter-spacing: -0.045em;
+    color: var(--paper);
+  }
+  /* The emphasized words take the brand gradient. */
+  h1 em {
+    font-style: normal; white-space: nowrap;
+    background: linear-gradient(90deg, #a78bfa 0%, #c4b5fd 45%, #f9a8d4 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede { margin-top: 40px; font-size: 31px; line-height: 1.32; color: #d8d4e4; text-wrap: pretty; }
+  .notes { position: absolute; left: 112px; bottom: 96px; width: 600px; z-index: 2; }
+  .notes-head { font: 500 16px/1 "Geist Mono", monospace; letter-spacing: 0.2em; text-transform: uppercase; color: var(--faint); padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
+  .note { display: grid; grid-template-columns: 52px 1fr; padding: 20px 0 19px; border-bottom: 1px solid var(--rule); }
+  .note b { font: 600 22px/1.3 "Geist Mono", monospace; color: var(--pink); }
+  .note div { font-size: 25px; line-height: 1.3; }
+  .note span { display: block; margin-top: 5px; color: var(--muted); font-size: 19px; line-height: 1.35; }
+
+  /* The screenshot, bleeding off the right and bottom edges. */
+  .shot { position: absolute; z-index: 1; border-radius: 18px; overflow: hidden; background: #1e1e1e;
+    box-shadow: 0 2px 0 rgba(255,255,255,0.06) inset, 0 40px 80px -10px rgba(0,0,0,0.65), 0 12px 24px rgba(0,0,0,0.4);
+    outline: 1px solid rgba(255,255,255,0.09); }
+  .shot img { position: absolute; display: block; }
+  .slab { position: absolute; z-index: 0; border-radius: 24px 0 0 24px;
+    background: linear-gradient(135deg, #a5b4fc 0%, #c4b5fd 45%, #f9a8d4 100%); }
+  .pin {
+    position: absolute; z-index: 3; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+    border-radius: 50%; background: var(--pink); color: var(--ink);
+    font: 600 22px/46px "Geist Mono", monospace; text-align: center;
+    box-shadow: 0 0 0 6px rgba(14, 12, 20, 0.6), 0 8px 18px rgba(0,0,0,0.45);
+  }
+  .ring { position: absolute; z-index: 3; border: 3px solid var(--pink); border-radius: 12px; box-shadow: 0 0 0 4px rgba(14,12,20,0.4); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const VER = "AI Skills Manager 0.1.22";
+const COVERS = {
+  library: {
+    tag: "One place", ver: VER,
+    title: 'Every skill,<br><em>one library</em>',
+    lede: "Skills, agents, commands and rules from every coding tool you use, right where those tools read them.",
+    notesHead: "In the library",
+    notes: [
+      ["Every tool, side by side", "Global and project folders, scanned and counted per tool."],
+      ["Tags that span tools", "Filter by your own tags, star favorites, group into collections."],
+      ["A switch that really switches", "Turning an item off moves its file, so the tool stops seeing it."],
+    ],
+    img: "../library.png",
+    // Crop of the 1920x1200 capture, in image px, and where it lands on the cover.
+    crop: { x: 380, y: 60, w: 1427, h: 1080 }, box: { left: 800, top: 270, width: 1300 },
+    slab: { left: 1540, top: 186, width: 480, height: 300 },
+    pins: [ { n: 1, x: 392, y: 815 }, { n: 2, x: 646, y: 280 }, { n: 3, x: 1414, y: 357 } ],
+    rings: [ { x: 400, y: 812, w: 230, h: 158 }, { x: 653, y: 285, w: 380, h: 40 }, { x: 1338, y: 366, w: 54, h: 28 } ],
+  },
+  updates: {
+    tag: "No blind updates", ver: VER,
+    title: 'See the diff,<br><em>then update</em>',
+    lede: "Check installed skills against GitHub and read every changed line before anything on disk moves.",
+    notesHead: "Before you update",
+    notes: [
+      ["Every changed file, counted", "Lines added and removed, file by file."],
+      ["The exact lines", "Additions and removals in context, unchanged code folded away."],
+      ["Changed your mind?", "Restore the installed version in one click."],
+    ],
+    img: "../check-for-updates.png",
+    crop: { x: 640, y: 140, w: 1184, h: 993 }, box: { left: 870, top: 250, width: 1030 },
+    slab: { left: 1540, top: 170, width: 480, height: 300 },
+    pins: [ { n: 1, x: 1064, y: 520 }, { n: 2, x: 1060, y: 795 }, { n: 3, x: 1722, y: 428 } ],
+    rings: [ { x: 1068, y: 520, w: 652, h: 32 }, { x: 1064, y: 793, w: 732, h: 96 }, { x: 1652, y: 460, w: 142, h: 32 } ],
+  },
+  context: {
+    tag: "Insights", ver: VER,
+    title: 'Know what<br>each skill<br><em>costs</em>',
+    lede: "See how many tokens your enabled skills add to every turn, and which ones weigh the most.",
+    notesHead: "What you see",
+    notes: [
+      ["The cost of every turn", "Estimated tokens loaded before you type a word."],
+      ["Size by tool", "Each tool's share, split into skills, agents, commands and rules."],
+      ["Ranked by cost", "The heaviest items first, so you know what to trim."],
+    ],
+    img: "../insights-context.png",
+    crop: { x: 640, y: 140, w: 1167, h: 1000 }, box: { left: 820, top: 270, width: 1080 },
+    slab: { left: 1540, top: 190, width: 480, height: 300 },
+    pins: [ { n: 1, x: 1546, y: 172 }, { n: 2, x: 656, y: 322 }, { n: 3, x: 656, y: 562 } ],
+    rings: [ { x: 1548, y: 172, w: 108, h: 46 }, { x: 660, y: 322, w: 1114, h: 134 }, { x: 660, y: 562, w: 1114, h: 46 } ],
+  },
+};
+
+const key = new URLSearchParams(location.search).get("cover") || "library";
+const c = COVERS[key];
+const scale = c.box.width / c.crop.w;            // cover px per image px
+const boxH = Math.round(c.crop.h * scale);
+const at = (x, y) => ({ left: c.box.left + (x - c.crop.x) * scale, top: c.box.top + (y - c.crop.y) * scale });
+
+document.getElementById("root").innerHTML = `
+  <div class="copy">
+    <div class="kicker"><span class="tag">${c.tag}</span><span class="ver">${c.ver}</span></div>
+    <h1>${c.title}</h1>
+    <p class="lede">${c.lede}</p>
+  </div>
+  <div class="notes">
+    <div class="notes-head">${c.notesHead}</div>
+    ${c.notes.map(([h, s], i) => `<div class="note"><b>${i + 1}</b><div>${h}<span>${s}</span></div></div>`).join("")}
+  </div>
+  <div class="slab" style="left:${c.slab.left}px;top:${c.slab.top}px;width:${c.slab.width}px;height:${c.slab.height}px"></div>
+  <div class="shot" style="left:${c.box.left}px;top:${c.box.top}px;width:${c.box.width}px;height:${boxH}px">
+    <img src="${c.img}" style="width:${1920 * scale}px;left:${-c.crop.x * scale}px;top:${-c.crop.y * scale}px">
+  </div>
+  ${c.rings.map((r) => { const p = at(r.x, r.y); return `<div class="ring" style="left:${p.left}px;top:${p.top}px;width:${r.w * scale}px;height:${r.h * scale}px"></div>`; }).join("")}
+  ${c.pins.map((p) => { const q = at(p.x, p.y); return `<div class="pin" style="left:${q.left}px;top:${q.top}px">${p.n}</div>`; }).join("")}
+`;
+document.fonts.ready.then(() => document.body.setAttribute("data-ready", "1"));
+</script>
+</body>
+</html>
