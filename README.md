@@ -8,6 +8,7 @@
   <a href="https://github.com/NoteNerdOfficial/ai-skills-manager/stargazers"><img src="https://img.shields.io/github/stars/NoteNerdOfficial/ai-skills-manager?style=flat-square&logo=github" alt="stars"></a>
   <a href="https://github.com/NoteNerdOfficial/ai-skills-manager/graphs/contributors"><img src="https://img.shields.io/github/contributors/NoteNerdOfficial/ai-skills-manager?style=flat-square" alt="contributors"></a>
   <a href="https://github.com/NoteNerdOfficial/ai-skills-manager/commits/main"><img src="https://img.shields.io/github/last-commit/NoteNerdOfficial/ai-skills-manager?style=flat-square" alt="last commit"></a>
+  <a href="https://buymeacoffee.com/notenerd"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=flat-square&logo=buymeacoffee&logoColor=black" alt="Buy me a coffee"></a>
 </p>
 
 <p align="center">
@@ -256,3 +257,7 @@ Contributions are welcome, especially from people who use tools we cannot test l
 ## License
 
 MIT
+
+## Support
+
+AI Skills Manager is free and built by one person. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/notenerd). It helps keep the plugin maintained.

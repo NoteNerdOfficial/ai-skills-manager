@@ -244,6 +244,18 @@ export class SkillManagerSettingTab extends PluginSettingTab {
             desc: "Opens a new issue on the AI Skills Manager GitHub repo.",
             action: () => window.open("https://github.com/NoteNerdOfficial/ai-skills-manager/issues/new", "_blank"),
           },
+          {
+            name: "Buy me a coffee",
+            desc: "AI Skills Manager is free and built by one person. If it saves you time, a coffee helps keep it going.",
+            render: (setting: Setting) => {
+              setting.setName("Buy me a coffee").setDesc(
+                "AI Skills Manager is free and built by one person. If it saves you time, a coffee helps keep it going."
+              );
+              setting.addButton((btn) =>
+                btn.setButtonText("Buy me a coffee").onClick(() => window.open("https://buymeacoffee.com/notenerd", "_blank"))
+              );
+            },
+          },
         ],
       },
       {
@@ -460,6 +472,15 @@ export class SkillManagerSettingTab extends PluginSettingTab {
       .addButton((btn) =>
         btn.setButtonText("Open GitHub issues").onClick(() => {
           window.open("https://github.com/NoteNerdOfficial/ai-skills-manager/issues/new", "_blank");
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("Buy me a coffee")
+      .setDesc("AI Skills Manager is free and built by one person. If it saves you time, a coffee helps keep it going.")
+      .addButton((btn) =>
+        btn.setButtonText("Buy me a coffee").onClick(() => {
+          window.open("https://buymeacoffee.com/notenerd", "_blank");
         })
       );
 

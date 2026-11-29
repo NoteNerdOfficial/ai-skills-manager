@@ -14057,6 +14057,18 @@ var SkillManagerSettingTab = class extends import_obsidian17.PluginSettingTab {
             name: "Report a bug or request a feature",
             desc: "Opens a new issue on the AI Skills Manager GitHub repo.",
             action: () => window.open("https://github.com/NoteNerdOfficial/ai-skills-manager/issues/new", "_blank")
+          },
+          {
+            name: "Buy me a coffee",
+            desc: "AI Skills Manager is free and built by one person. If it saves you time, a coffee helps keep it going.",
+            render: (setting) => {
+              setting.setName("Buy me a coffee").setDesc(
+                "AI Skills Manager is free and built by one person. If it saves you time, a coffee helps keep it going."
+              );
+              setting.addButton(
+                (btn) => btn.setButtonText("Buy me a coffee").onClick(() => window.open("https://buymeacoffee.com/notenerd", "_blank"))
+              );
+            }
           }
         ]
       },
@@ -14230,6 +14242,11 @@ var SkillManagerSettingTab = class extends import_obsidian17.PluginSettingTab {
     new import_obsidian17.Setting(containerEl).setName("Report a bug or request a feature").setDesc("Opens a new issue on the AI Skills Manager GitHub repo.").addButton(
       (btn) => btn.setButtonText("Open GitHub issues").onClick(() => {
         window.open("https://github.com/NoteNerdOfficial/ai-skills-manager/issues/new", "_blank");
+      })
+    );
+    new import_obsidian17.Setting(containerEl).setName("Buy me a coffee").setDesc("AI Skills Manager is free and built by one person. If it saves you time, a coffee helps keep it going.").addButton(
+      (btn) => btn.setButtonText("Buy me a coffee").onClick(() => {
+        window.open("https://buymeacoffee.com/notenerd", "_blank");
       })
     );
     new import_obsidian17.Setting(containerEl).setName("Related plugins").setHeading();
