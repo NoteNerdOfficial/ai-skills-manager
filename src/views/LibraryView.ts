@@ -1,4 +1,4 @@
-import { Component, FileSystemAdapter, ItemView, Menu, MarkdownRenderer, Notice, WorkspaceLeaf, parseYaml, setIcon, setTooltip } from "obsidian";
+import { Component, FileSystemAdapter, ItemView, Menu, MarkdownRenderer, Notice, Platform, WorkspaceLeaf, parseYaml, setIcon, setTooltip } from "obsidian";
 import { execFile, execFileSync } from "child_process";
 import { cpSync, existsSync, lstatSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "fs";
 import { basename, dirname, extname, join, relative, sep } from "path";
@@ -86,6 +86,7 @@ import {
   refetchDiscoverEntry,
 } from "../discover";
 import { errorMessage } from "../errors";
+import { fixRelativeImages, githubImageResolver, isImageFile, localImageResolver } from "../markdownAssets";
 import { checkIntegrity } from "../integrity";
 import { findModCleanup, findModHealthIssues, ModCleanupItem, ModHealthIssue } from "../modChecks";
 import { DayCounts, HEATMAP_WEEKS, buildHeatmap, heatLevel, historyKey, mergeUsageHistory } from "../usage-history";
@@ -3329,7 +3330,9 @@ export class LibraryView extends ItemView {
       cls: "markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists show-indentation-guide skillmanager-markdown-preview",
     });
     const sizer = readingView.createDiv({ cls: "markdown-preview-sizer markdown-preview-section" });
-    void MarkdownRenderer.render(this.app, stripFrontmatter(entry.manifestText), sizer, entry.name, this.markdownComponent);
+    // A mod's subpath is its folder (README inside); a skill's is its folder; others are the file.
+    const dirInRepo = entry.type === "skill" || entry.type === "mod" ? entry.subpath : entry.subpath.split("/").slice(0, -1).join("/");
+    this.renderMarkdown(stripFrontmatter(entry.manifestText), sizer, entry.name, githubImageResolver(entry.repoUrl, entry.commit, dirInRepo));
   }
 
   /** The properties panel (same grid as renderDetailProperties) for something not installed yet:
@@ -3971,7 +3974,7 @@ export class LibraryView extends ItemView {
       cls: "markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists show-indentation-guide skillmanager-markdown-preview",
     });
     const sizer = readingView.createDiv({ cls: "markdown-preview-sizer markdown-preview-section" });
-    void MarkdownRenderer.render(this.app, source, sizer, filePath, this.markdownComponent);
+    this.renderMarkdown(source, sizer, filePath, localImageResolver(dirname(filePath), Platform.resourcePathPrefix));
   }
 
   private renderModCard(container: HTMLElement, mod: ModEntry, onSelect: () => void = () => this.selectMod(mod)) {
@@ -8364,7 +8367,7 @@ export class LibraryView extends ItemView {
       cls: "skillmanager-detail-title",
     });
     header.createSpan({ text: this.itemTypeLabel(item), cls: "skillmanager-detail-type-pill" });
-    if (!isReviewing) this.renderDetailActions(header.createDiv({ cls: "skillmanager-detail-actions" }), item, !!filePath);
+    if (!isReviewing) this.renderDetailActions(header.createDiv({ cls: "skillmanager-detail-actions" }), item, !!filePath && !isImageFile(filePath));
 
     const toolInfo = this.toolLabel(item);
     const toolLine = section.createDiv({ cls: "skillmanager-detail-tool" });
@@ -8431,7 +8434,7 @@ export class LibraryView extends ItemView {
       callout(formatTokens(stripFrontmatter(this.detailContent).length), "When used", "Estimated instruction-body tokens loaded when this skill or agent is invoked.");
     } else if (isManifest) {
       callout("Tool-dependent", "Context", "Commands and rules have tool-specific loading behavior. Their context cost is not estimated yet.");
-    } else {
+    } else if (!isImageFile(filePath)) {
       callout(formatTokens(this.detailContent.length), "File tokens", "Estimated tokens in this file. This is a source-size estimate, not necessarily per-turn context.");
     }
 
@@ -8522,7 +8525,8 @@ export class LibraryView extends ItemView {
         }
       }
     }
-    prop("File", text(`${formatBytes(fileSize)} · ${this.detailContent.length.toLocaleString()} chars · modified ${formatDate(modified)}`));
+    const chars = isImageFile(filePath) ? "" : ` · ${this.detailContent.length.toLocaleString()} chars`;
+    prop("File", text(`${formatBytes(fileSize)}${chars} · modified ${formatDate(modified)}`));
     prop("Path", text(filePath), undefined, "is-mono");
     if (isManifest && item.realPath !== item.sourcePath) prop("Symlinked from", text(item.realPath), undefined, "is-mono");
 
@@ -9283,7 +9287,7 @@ export class LibraryView extends ItemView {
     const loadKey = `${item.entryId}:${filePath}`;
     if (this.detailLoadedFor === loadKey) return;
     try {
-      this.detailContent = readFileSync(filePath, "utf-8");
+      this.detailContent = isImageFile(filePath) ? "" : readFileSync(filePath, "utf-8");
     } catch (e) {
       this.detailContent = "";
       new Notice("Could not read file: " + errorMessage(e));
@@ -9295,6 +9299,11 @@ export class LibraryView extends ItemView {
   private renderFileBody(panel: HTMLElement, item: ItemMetadata, filePath: string) {
     const isManifest = filePath === item.sourcePath;
     const body = panel.createDiv({ cls: "skillmanager-detail-body" });
+    if (isImageFile(filePath)) {
+      const url = localImageResolver(dirname(filePath), Platform.resourcePathPrefix)(filePath);
+      if (url) body.createDiv({ cls: "skillmanager-image-preview" }).createEl("img", { attr: { src: url, alt: basename(filePath) } });
+      return;
+    }
     if (this.detailEditing) {
       // Styled and behaved like Obsidian's own source-mode editor rather than a form field:
       // no input-box chrome, grows with its content instead of scrolling in a box, Tab indents
@@ -9386,14 +9395,16 @@ export class LibraryView extends ItemView {
         cls: "markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists show-indentation-guide skillmanager-markdown-preview",
       });
       const sizer = readingView.createDiv({ cls: "markdown-preview-sizer markdown-preview-section" });
-      void MarkdownRenderer.render(
-        this.app,
-        stripFrontmatter(this.detailContent),
-        sizer,
-        filePath,
-        this.markdownComponent
-      );
+      this.renderMarkdown(stripFrontmatter(this.detailContent), sizer, filePath, localImageResolver(dirname(filePath), Platform.resourcePathPrefix));
     }
+  }
+
+  /** MarkdownRenderer.render, then repoint relative images at the files beside the source
+   *  (see fixRelativeImages): the source lives outside the vault, so Obsidian can't find them. */
+  private renderMarkdown(source: string, el: HTMLElement, sourcePath: string, resolveImage: ((rel: string) => string | null) | null) {
+    void MarkdownRenderer.render(this.app, source, el, sourcePath, this.markdownComponent).then(() => {
+      if (resolveImage) fixRelativeImages(el, resolveImage);
+    });
   }
 
   /** Tag chips, each with its own remove button, plus a "+ tag" affordance that swaps itself for

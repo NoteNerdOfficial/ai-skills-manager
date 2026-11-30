@@ -3917,3 +3917,13 @@ input.skillmanager-tag-add-input {
 .skillmanager-update-banner.is-repo .skillmanager-update-banner-icon {
   color: var(--interactive-accent);
 }
+
+/* An image file opened from a skill's file tree: shown as the image, not its bytes. */
+.skillmanager-image-preview {
+  padding: var(--size-4-4) 0;
+}
+.skillmanager-image-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-s);
+}

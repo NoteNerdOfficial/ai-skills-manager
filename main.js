@@ -438,8 +438,8 @@ var import_obsidian17 = require("obsidian");
 // src/views/LibraryView.ts
 var import_obsidian16 = require("obsidian");
 var import_child_process2 = require("child_process");
-var import_fs20 = require("fs");
-var import_path20 = require("path");
+var import_fs21 = require("fs");
+var import_path21 = require("path");
 var import_os6 = require("os");
 
 // src/pluginVersion.ts
@@ -3013,7 +3013,7 @@ var InstallFromGitHubModal = class extends import_obsidian9.Modal {
     this.installing = true;
     (_d = this.installBtn) == null ? void 0 : _d.setDisabled(true);
     this.setStatus("Cloning repository\u2026");
-    await new Promise((resolve6) => window.setTimeout(resolve6, 50));
+    await new Promise((resolve7) => window.setTimeout(resolve7, 50));
     let clone = null;
     try {
       ({ ref, subpath } = resolveTreeRef(repoUrl, ref, subpath));
@@ -4028,20 +4028,90 @@ function computeCodexUsage(items, rawUsage) {
   return result;
 }
 
-// src/integrity.ts
+// src/markdownAssets.ts
 var import_fs15 = require("fs");
 var import_path15 = require("path");
+var IMAGE_EXT = /\.(png|jpe?g|gif|svg|webp|avif|bmp|ico)$/i;
+var isImageFile = (path) => IMAGE_EXT.test(path);
+var HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+function relativeTarget(raw) {
+  if (!raw)
+    return null;
+  const s = raw.trim();
+  if (!s || HAS_SCHEME.test(s) || s.startsWith("//") || s.startsWith("#"))
+    return null;
+  const clean = s.split(/[?#|]/)[0];
+  try {
+    return decodeURIComponent(clean);
+  } catch (e) {
+    return clean;
+  }
+}
+function localImageResolver(baseDir, resourcePrefix) {
+  return (rel) => {
+    const abs = (0, import_path15.isAbsolute)(rel) ? rel : (0, import_path15.resolve)(baseDir, rel);
+    if (!(0, import_fs15.existsSync)(abs))
+      return null;
+    return resourcePrefix + encodeURI(abs.replace(/\\/g, "/").replace(/^\/+/, ""));
+  };
+}
+function githubImageResolver(repoUrl, commit, dirInRepo) {
+  const m = /^https:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(repoUrl);
+  if (!m || !commit)
+    return null;
+  const base = `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${commit}/${dirInRepo ? dirInRepo.replace(/\/+$/, "") + "/" : ""}`;
+  return (rel) => {
+    try {
+      return new URL(rel.replace(/^\/+/, ""), base).href;
+    } catch (e) {
+      return null;
+    }
+  };
+}
+function fixRelativeImages(el, resolveImage) {
+  el.querySelectorAll("img").forEach((img) => {
+    if (img.closest(".internal-embed"))
+      return;
+    const rel = relativeTarget(img.getAttribute("src"));
+    if (!rel)
+      return;
+    const url = resolveImage(rel);
+    if (url)
+      img.setAttribute("src", url);
+  });
+  el.querySelectorAll(".internal-embed[src]").forEach((embed) => {
+    var _a;
+    const rel = relativeTarget(embed.getAttribute("src"));
+    if (!rel || !IMAGE_EXT.test(rel))
+      return;
+    const url = resolveImage(rel);
+    if (!url)
+      return;
+    const alt = (_a = embed.getAttribute("alt")) != null ? _a : "";
+    const width = embed.getAttribute("width");
+    embed.empty();
+    embed.removeClass("file-embed", "mod-empty-attachment", "is-unresolved");
+    embed.addClass("media-embed", "image-embed", "is-loaded");
+    const img = embed.createEl("img", { attr: { src: url, alt } });
+    if (width)
+      img.setAttribute("width", width);
+  });
+}
+
+// src/integrity.ts
+var import_fs16 = require("fs");
+var import_path16 = require("path");
 var MAX_DESCRIPTION_CHARS = 1024;
 var SKILL_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 var MAX_SKILL_NAME_CHARS = 64;
 function checkIntegrity(item, raw, parseYaml2) {
   const issues = [];
-  if (item.realPath !== item.sourcePath && !(0, import_fs15.existsSync)(item.realPath)) {
+  if (item.realPath !== item.sourcePath && !(0, import_fs16.existsSync)(item.realPath)) {
     issues.push("Symlink target is missing");
   }
   if (item.type === "skill" || item.type === "agent")
     issues.push(...checkFrontmatter(item, raw, parseYaml2));
-  issues.push(...findBrokenLinks(raw, (0, import_path15.dirname)(item.sourcePath)));
+  issues.push(...findBrokenLinks(raw, (0, import_path16.dirname)(item.sourcePath)));
   return issues;
 }
 function checkFrontmatter(item, raw, parseYaml2) {
@@ -4068,12 +4138,12 @@ function checkFrontmatter(item, raw, parseYaml2) {
   const manualOnly = field("disable-model-invocation") === "true";
   if (!name && !(item.type === "skill" && item.tool === "claude-code"))
     issues.push("Missing name");
-  const isFolderSkill = item.type === "skill" && (0, import_path15.basename)(item.sourcePath).toLowerCase() === "skill.md";
+  const isFolderSkill = item.type === "skill" && (0, import_path16.basename)(item.sourcePath).toLowerCase() === "skill.md";
   if (name && item.type === "skill") {
     if (!SKILL_NAME_PATTERN.test(name) || name.length > MAX_SKILL_NAME_CHARS) {
       issues.push("Name should be lowercase letters, numbers and hyphens (64 max)");
     }
-    const folder = (0, import_path15.basename)((0, import_path15.dirname)(item.sourcePath));
+    const folder = (0, import_path16.basename)((0, import_path16.dirname)(item.sourcePath));
     if (isFolderSkill && folder !== name)
       issues.push(`Name "${name}" doesn't match folder "${folder}"`);
   }
@@ -4091,7 +4161,7 @@ function findBrokenLinks(raw, baseDir) {
     const target = match[1];
     if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("#") || target.startsWith("~"))
       continue;
-    if ((0, import_path15.isAbsolute)(target))
+    if ((0, import_path16.isAbsolute)(target))
       continue;
     let path = target.replace(/[#?].*$/, "");
     if (!path)
@@ -4100,31 +4170,31 @@ function findBrokenLinks(raw, baseDir) {
       path = decodeURIComponent(path);
     } catch (e) {
     }
-    if (!(0, import_fs15.existsSync)((0, import_path15.resolve)(baseDir, path)))
+    if (!(0, import_fs16.existsSync)((0, import_path16.resolve)(baseDir, path)))
       broken.add(path);
   }
   return [...broken].map((path) => `Broken link: ${path}`);
 }
 
 // src/modChecks.ts
-var import_fs16 = require("fs");
-var import_path16 = require("path");
+var import_fs17 = require("fs");
+var import_path17 = require("path");
 var EMPTY_SESSION_MIN_AGE_MS = 24 * 60 * 60 * 1e3;
 function missingModules(modPath) {
   let modules;
   try {
-    modules = JSON.parse((0, import_fs16.readFileSync)((0, import_path16.join)(modPath, "hooks", "hooks.json"), "utf-8")).modules;
+    modules = JSON.parse((0, import_fs17.readFileSync)((0, import_path17.join)(modPath, "hooks", "hooks.json"), "utf-8")).modules;
   } catch (e) {
     return [];
   }
   if (!Array.isArray(modules))
     return [];
-  const root = (0, import_path16.resolve)(modPath);
+  const root = (0, import_path17.resolve)(modPath);
   return modules.filter((m) => {
     if (typeof m !== "string" || !m)
       return false;
-    const file = (0, import_path16.resolve)(root, "hooks", m);
-    return !file.startsWith(root + import_path16.sep) || !(0, import_fs16.existsSync)(file);
+    const file = (0, import_path17.resolve)(root, "hooks", m);
+    return !file.startsWith(root + import_path17.sep) || !(0, import_fs17.existsSync)(file);
   });
 }
 function findModHealthIssues(tools, mods) {
@@ -4134,9 +4204,9 @@ function findModHealthIssues(tools, mods) {
     if (!tool.devModsPath)
       continue;
     for (const dir of readPluginDirsEnv(tool.pluginsSettingsPath)) {
-      if (!(0, import_fs16.existsSync)(dir))
+      if (!(0, import_fs17.existsSync)(dir))
         issues.push({ kind: "missing-dir", toolId: tool.id, path: dir });
-      else if (!(0, import_fs16.existsSync)((0, import_path16.join)(dir, ".claude-plugin", "plugin.json")))
+      else if (!(0, import_fs17.existsSync)((0, import_path17.join)(dir, ".claude-plugin", "plugin.json")))
         issues.push({ kind: "not-a-plugin", toolId: tool.id, path: dir });
     }
   }
@@ -4175,16 +4245,16 @@ function findModCleanup(tools, mods, now = Date.now()) {
     const root = expandHome2(tool.devModsPath);
     let sessions;
     try {
-      sessions = (0, import_fs16.readdirSync)(root).filter((name) => !name.startsWith("."));
+      sessions = (0, import_fs17.readdirSync)(root).filter((name) => !name.startsWith("."));
     } catch (e) {
       continue;
     }
-    const empty = sessions.map((name) => (0, import_path16.join)(root, name)).filter((dir) => {
+    const empty = sessions.map((name) => (0, import_path17.join)(root, name)).filter((dir) => {
       try {
-        const stat = (0, import_fs16.statSync)(dir);
+        const stat = (0, import_fs17.statSync)(dir);
         if (!stat.isDirectory() || now - stat.mtimeMs < EMPTY_SESSION_MIN_AGE_MS)
           return false;
-        return (0, import_fs16.readdirSync)(dir).every((name) => name.startsWith("."));
+        return (0, import_fs17.readdirSync)(dir).every((name) => name.startsWith("."));
       } catch (e) {
         return false;
       }
@@ -4196,22 +4266,22 @@ function findModCleanup(tools, mods, now = Date.now()) {
 }
 
 // src/fileTree.ts
-var import_fs17 = require("fs");
-var import_path17 = require("path");
+var import_fs18 = require("fs");
+var import_path18 = require("path");
 var SKIP_ENTRIES = /* @__PURE__ */ new Set(["node_modules", ".git", ".DS_Store"]);
 var MAX_DEPTH = 4;
 function isFolderItem(item) {
-  return (0, import_path17.basename)(item.sourcePath) === "SKILL.md";
+  return (0, import_path18.basename)(item.sourcePath) === "SKILL.md";
 }
 function skillFolder(item) {
-  return (0, import_path17.dirname)(item.sourcePath);
+  return (0, import_path18.dirname)(item.sourcePath);
 }
 function walk(dir, prefix, depth, keepDotEntry) {
   if (depth > MAX_DEPTH)
     return [];
   let entries;
   try {
-    entries = (0, import_fs17.readdirSync)(dir);
+    entries = (0, import_fs18.readdirSync)(dir);
   } catch (e) {
     return [];
   }
@@ -4219,13 +4289,13 @@ function walk(dir, prefix, depth, keepDotEntry) {
   for (const entry of entries) {
     if (SKIP_ENTRIES.has(entry))
       continue;
-    const absPath = (0, import_path17.join)(dir, entry);
+    const absPath = (0, import_path18.join)(dir, entry);
     const relPath = prefix ? `${prefix}/${entry}` : entry;
     if (entry.startsWith(".") && !(keepDotEntry == null ? void 0 : keepDotEntry(relPath)))
       continue;
     let isDir = false;
     try {
-      isDir = (0, import_fs17.statSync)(absPath).isDirectory();
+      isDir = (0, import_fs18.statSync)(absPath).isDirectory();
     } catch (e) {
       continue;
     }
@@ -4282,18 +4352,18 @@ function sourceLabel(item, settings, projects, plugins) {
 }
 
 // src/diff/companions.ts
-var import_fs18 = require("fs");
-var import_path18 = require("path");
+var import_fs19 = require("fs");
+var import_path19 = require("path");
 function listFilesRecursive(dir, prefix = "") {
-  if (!(0, import_fs18.existsSync)(dir))
+  if (!(0, import_fs19.existsSync)(dir))
     return [];
   const files = [];
-  for (const entry of (0, import_fs18.readdirSync)(dir)) {
+  for (const entry of (0, import_fs19.readdirSync)(dir)) {
     if (entry === ".git")
       continue;
-    const entryPath = (0, import_path18.join)(dir, entry);
+    const entryPath = (0, import_path19.join)(dir, entry);
     const relPath = prefix ? `${prefix}/${entry}` : entry;
-    if ((0, import_fs18.statSync)(entryPath).isDirectory()) {
+    if ((0, import_fs19.statSync)(entryPath).isDirectory()) {
       files.push(...listFilesRecursive(entryPath, relPath));
     } else {
       files.push(relPath);
@@ -4303,7 +4373,7 @@ function listFilesRecursive(dir, prefix = "") {
 }
 function filesEqual(a, b) {
   try {
-    return (0, import_fs18.readFileSync)(a).equals((0, import_fs18.readFileSync)(b));
+    return (0, import_fs19.readFileSync)(a).equals((0, import_fs19.readFileSync)(b));
   } catch (e) {
     return false;
   }
@@ -4315,7 +4385,7 @@ function computeCompanionChanges(oldDir, newDir) {
   for (const file of newFiles) {
     if (!oldFiles.has(file))
       rows.push({ file, status: "added" });
-    else if (!filesEqual((0, import_path18.join)(oldDir, file), (0, import_path18.join)(newDir, file)))
+    else if (!filesEqual((0, import_path19.join)(oldDir, file), (0, import_path19.join)(newDir, file)))
       rows.push({ file, status: "modified" });
   }
   for (const file of oldFiles) {
@@ -4325,22 +4395,22 @@ function computeCompanionChanges(oldDir, newDir) {
   return rows.sort((a, b) => a.file.localeCompare(b.file));
 }
 function changedUnitFiles(unitPath, otherPath, isDirectory) {
-  const differs = (a, b) => (0, import_fs18.existsSync)(a) !== (0, import_fs18.existsSync)(b) || (0, import_fs18.existsSync)(a) && !(0, import_fs18.readFileSync)(a).equals((0, import_fs18.readFileSync)(b));
+  const differs = (a, b) => (0, import_fs19.existsSync)(a) !== (0, import_fs19.existsSync)(b) || (0, import_fs19.existsSync)(a) && !(0, import_fs19.readFileSync)(a).equals((0, import_fs19.readFileSync)(b));
   if (!isDirectory) {
-    return differs(unitPath, otherPath) ? [{ file: (0, import_path18.basename)(unitPath), status: (0, import_fs18.existsSync)(unitPath) ? "modified" : "added", oldPath: unitPath, newPath: otherPath }] : [];
+    return differs(unitPath, otherPath) ? [{ file: (0, import_path19.basename)(unitPath), status: (0, import_fs19.existsSync)(unitPath) ? "modified" : "added", oldPath: unitPath, newPath: otherPath }] : [];
   }
   const files = [];
-  const manifest = (root) => (0, import_path18.join)(root, "SKILL.md");
+  const manifest = (root) => (0, import_path19.join)(root, "SKILL.md");
   if (differs(manifest(unitPath), manifest(otherPath))) {
     files.push({
       file: "SKILL.md",
-      status: !(0, import_fs18.existsSync)(manifest(unitPath)) ? "added" : !(0, import_fs18.existsSync)(manifest(otherPath)) ? "removed" : "modified",
+      status: !(0, import_fs19.existsSync)(manifest(unitPath)) ? "added" : !(0, import_fs19.existsSync)(manifest(otherPath)) ? "removed" : "modified",
       oldPath: manifest(unitPath),
       newPath: manifest(otherPath)
     });
   }
   for (const row of computeCompanionChanges(unitPath, otherPath)) {
-    files.push({ file: row.file, status: row.status, oldPath: (0, import_path18.join)(unitPath, row.file), newPath: (0, import_path18.join)(otherPath, row.file) });
+    files.push({ file: row.file, status: row.status, oldPath: (0, import_path19.join)(unitPath, row.file), newPath: (0, import_path19.join)(otherPath, row.file) });
   }
   return files;
 }
@@ -4351,8 +4421,8 @@ function changedModFiles(modPath, otherPath) {
 
 // src/diff/tabsDiff.ts
 var import_obsidian14 = require("obsidian");
-var import_fs19 = require("fs");
-var import_path19 = require("path");
+var import_fs20 = require("fs");
+var import_path20 = require("path");
 
 // node_modules/diff/libesm/diff/base.js
 var Diff = class {
@@ -5047,7 +5117,7 @@ function prepare(state, f) {
   const cached = state.prepared.get(f.file);
   if (cached)
     return cached;
-  const read = (path) => (0, import_fs19.existsSync)(path) ? (0, import_fs19.readFileSync)(path) : Buffer.alloc(0);
+  const read = (path) => (0, import_fs20.existsSync)(path) ? (0, import_fs20.readFileSync)(path) : Buffer.alloc(0);
   const oldBuf = read(f.oldPath);
   const newBuf = read(f.newPath);
   const binary = oldBuf.includes(0) || newBuf.includes(0);
@@ -5099,7 +5169,7 @@ function renderTabsDiff(panel, opts) {
       attr: { role: "tab", "aria-selected": String(i === index), title: `${f.file} (${f.status})` }
     });
     tab.createSpan({ cls: `skillmanager-vtab-dot is-${f.status}` });
-    tab.createSpan({ cls: "skillmanager-vtab-name", text: (0, import_path19.basename)(f.file) });
+    tab.createSpan({ cls: "skillmanager-vtab-name", text: (0, import_path20.basename)(f.file) });
     renderStats(tab, prepare(state, f));
     tab.addEventListener("click", () => goToFile(i));
   });
@@ -5285,7 +5355,7 @@ var DASHBOARD_TYPE_COLORS = {
 var DASHBOARD_RANKED_COLLAPSED_COUNT = 5;
 function tildePath(path) {
   const home = (0, import_os6.homedir)();
-  return path === home || path.startsWith(home + import_path20.sep) ? "~" + path.slice(home.length) : path;
+  return path === home || path.startsWith(home + import_path21.sep) ? "~" + path.slice(home.length) : path;
 }
 var DASHBOARD_COST_COLLAPSED_COUNT = 10;
 var DASHBOARD_COST_SUMMARY_COUNT = 5;
@@ -5649,7 +5719,7 @@ var LibraryView = class extends import_obsidian16.ItemView {
   }
   itemHistory() {
     const base = this.vaultPath();
-    return base && this.pluginDir ? new ItemHistory((0, import_path20.join)(base, this.pluginDir, "history")) : null;
+    return base && this.pluginDir ? new ItemHistory((0, import_path21.join)(base, this.pluginDir, "history")) : null;
   }
   /** Best effort: a failed snapshot warns but never blocks the edit/update it was taken for. */
   trySnapshot(take) {
@@ -5687,9 +5757,9 @@ var LibraryView = class extends import_obsidian16.ItemView {
         if (this.selectedFilePath === previousSourcePath) {
           this.selectedFilePath = updated.sourcePath;
         } else {
-          const previousDir = (0, import_path20.dirname)(previousSourcePath);
-          if (this.selectedFilePath.startsWith(previousDir + import_path20.sep)) {
-            const updatedDir = (0, import_path20.dirname)(updated.sourcePath);
+          const previousDir = (0, import_path21.dirname)(previousSourcePath);
+          if (this.selectedFilePath.startsWith(previousDir + import_path21.sep)) {
+            const updatedDir = (0, import_path21.dirname)(updated.sourcePath);
             this.selectedFilePath = updatedDir + this.selectedFilePath.slice(previousDir.length);
           }
         }
@@ -5760,7 +5830,7 @@ var LibraryView = class extends import_obsidian16.ItemView {
       const days = /* @__PURE__ */ new Map();
       for (const f of files) {
         scanTranscriptFile(f, raw, sinceMs, days);
-        await new Promise((resolve6) => window.setTimeout(resolve6, 0));
+        await new Promise((resolve7) => window.setTimeout(resolve7, 0));
       }
       this.claudeUsage = computeClaudeUsage(this.items, raw);
       await this.saveUsageHistory("claude-code", days);
@@ -5782,7 +5852,7 @@ var LibraryView = class extends import_obsidian16.ItemView {
       const days = /* @__PURE__ */ new Map();
       for (const file of files) {
         scanCodexSessionFile(file, codexItems, raw, sinceMs, days);
-        await new Promise((resolve6) => window.setTimeout(resolve6, 0));
+        await new Promise((resolve7) => window.setTimeout(resolve7, 0));
       }
       this.codexUsage = computeCodexUsage(this.items, raw);
       await this.saveUsageHistory("codex", days);
@@ -5979,7 +6049,7 @@ var LibraryView = class extends import_obsidian16.ItemView {
         }
       },
       {
-        keptIn: keptInGlobal ? { kind: "global" } : (keptIn == null ? void 0 : keptIn.projectId) ? { kind: "project", id: keptIn.projectId } : unscannedSource ? { kind: "folder", path: linkableUnit(item.realPath).isDirectory ? (0, import_path20.dirname)((0, import_path20.dirname)(item.realPath)) : (0, import_path20.dirname)(item.realPath) } : void 0,
+        keptIn: keptInGlobal ? { kind: "global" } : (keptIn == null ? void 0 : keptIn.projectId) ? { kind: "project", id: keptIn.projectId } : unscannedSource ? { kind: "folder", path: linkableUnit(item.realPath).isDirectory ? (0, import_path21.dirname)((0, import_path21.dirname)(item.realPath)) : (0, import_path21.dirname)(item.realPath) } : void 0,
         userScope,
         note: unscannedSource ? `Unchecking Global removes the only link the library finds "${item.name}" through, so it drops off this list until you link it again.` : void 0
       }
@@ -6302,7 +6372,7 @@ var LibraryView = class extends import_obsidian16.ItemView {
   }
   itemModifiedMs(item) {
     try {
-      return (0, import_fs20.statSync)(item.sourcePath).mtimeMs;
+      return (0, import_fs21.statSync)(item.sourcePath).mtimeMs;
     } catch (e) {
       return 0;
     }
@@ -6917,7 +6987,7 @@ var LibraryView = class extends import_obsidian16.ItemView {
     if (!plugin.repoUrl)
       return;
     const unitPath = linkableUnit(item.sourcePath).path;
-    const subpath = (0, import_path20.relative)(plugin.path, unitPath).split(import_path20.sep).join("/");
+    const subpath = (0, import_path21.relative)(plugin.path, unitPath).split(import_path21.sep).join("/");
     new InstallFromGitHubModal(
       this.app,
       this.getSettings(),
@@ -8004,7 +8074,7 @@ ${failures.join("\n")}`, 1e4);
       new import_obsidian16.Notice("No enabled tool loads mods.");
       return;
     }
-    const target = (0, import_path20.join)(expandHome2(FINISHED_MODS_DIR), entry.name);
+    const target = (0, import_path21.join)(expandHome2(FINISHED_MODS_DIR), entry.name);
     new ConfirmModal(
       this.app,
       `Install "${entry.name}"?`,
@@ -8017,7 +8087,7 @@ ${failures.join("\n")}`, 1e4);
         try {
           const clone = shallowCloneAtCommit(entry.repoUrl, entry.commit);
           try {
-            installedPath = installModFolder(tool, entry.subpath ? (0, import_path20.join)(clone.dir, entry.subpath) : clone.dir, entry.name);
+            installedPath = installModFolder(tool, entry.subpath ? (0, import_path21.join)(clone.dir, entry.subpath) : clone.dir, entry.name);
           } finally {
             clone.cleanup();
           }
@@ -8108,7 +8178,8 @@ ${failures.join("\n")}`, 1e4);
       cls: "markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists show-indentation-guide skillmanager-markdown-preview"
     });
     const sizer = readingView.createDiv({ cls: "markdown-preview-sizer markdown-preview-section" });
-    void import_obsidian16.MarkdownRenderer.render(this.app, stripFrontmatter(entry.manifestText), sizer, entry.name, this.markdownComponent);
+    const dirInRepo = entry.type === "skill" || entry.type === "mod" ? entry.subpath : entry.subpath.split("/").slice(0, -1).join("/");
+    this.renderMarkdown(stripFrontmatter(entry.manifestText), sizer, entry.name, githubImageResolver(entry.repoUrl, entry.commit, dirInRepo));
   }
   /** The properties panel (same grid as renderDetailProperties) for something not installed yet:
    *  only what the repo itself says (tags, where it sits, which branch and commit was read), with
@@ -8692,11 +8763,11 @@ ${failures.join("\n")}`, 1e4);
     if (filePath) {
       modCrumb.addEventListener("click", backToTree);
       crumbs.createSpan({ cls: "skillmanager-crumb-sep", text: "/" });
-      crumbs.createEl("button", { cls: "skillmanager-crumb is-current", text: (0, import_path20.basename)(filePath) });
+      crumbs.createEl("button", { cls: "skillmanager-crumb is-current", text: (0, import_path21.basename)(filePath) });
     }
     const section = panel.createDiv({ cls: "skillmanager-detail-head" });
     const header = section.createDiv({ cls: "skillmanager-detail-header" });
-    header.createEl("h3", { text: filePath ? (0, import_path20.basename)(filePath) : mod.name, cls: "skillmanager-detail-title" });
+    header.createEl("h3", { text: filePath ? (0, import_path21.basename)(filePath) : mod.name, cls: "skillmanager-detail-title" });
     header.createSpan({ text: "Mod", cls: "skillmanager-detail-type-pill" });
     const actions = header.createDiv({ cls: "skillmanager-detail-actions" });
     const revealBtn = actions.createEl("button", { cls: "skillmanager-icon-btn", attr: { "aria-label": this.fileManagerLabel() } });
@@ -8737,7 +8808,7 @@ ${failures.join("\n")}`, 1e4);
     }
     if (filePath && this.modFileLoadedFor !== filePath) {
       try {
-        this.modFileContent = (0, import_fs20.readFileSync)(filePath, "utf-8");
+        this.modFileContent = (0, import_fs21.readFileSync)(filePath, "utf-8");
       } catch (e) {
         this.modFileContent = "";
         new import_obsidian16.Notice("Could not read file: " + errorMessage(e));
@@ -8751,14 +8822,14 @@ ${failures.join("\n")}`, 1e4);
       panel.createDiv({ cls: "skillmanager-tree-hint", text: "Click a file to open it." });
       return;
     }
-    const ext = (0, import_path20.extname)(filePath).slice(1).toLowerCase();
+    const ext = (0, import_path21.extname)(filePath).slice(1).toLowerCase();
     const source = ext === "md" ? stripFrontmatter(this.modFileContent) : codeFence(this.modFileContent, ext);
     const body = panel.createDiv({ cls: "skillmanager-detail-body" });
     const readingView = body.createDiv({
       cls: "markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists show-indentation-guide skillmanager-markdown-preview"
     });
     const sizer = readingView.createDiv({ cls: "markdown-preview-sizer markdown-preview-section" });
-    void import_obsidian16.MarkdownRenderer.render(this.app, source, sizer, filePath, this.markdownComponent);
+    this.renderMarkdown(source, sizer, filePath, localImageResolver((0, import_path21.dirname)(filePath), import_obsidian16.Platform.resourcePathPrefix));
   }
   renderModCard(container, mod, onSelect = () => this.selectMod(mod)) {
     var _a;
@@ -8929,11 +9000,11 @@ ${failures.join("\n")}`, 1e4);
   modsKeptIn(project) {
     let root;
     try {
-      root = samePathKey((0, import_fs20.realpathSync)(expandHome2(project.path)));
+      root = samePathKey((0, import_fs21.realpathSync)(expandHome2(project.path)));
     } catch (e) {
       return [];
     }
-    return this.mods.filter((m) => m.projectId === project.id || samePathKey(m.realPath).startsWith(root + import_path20.sep));
+    return this.mods.filter((m) => m.projectId === project.id || samePathKey(m.realPath).startsWith(root + import_path21.sep));
   }
   /** The project a mod is kept in: the one it was found in, or for a mod reached through a link,
    *  the project (or source repo) holding its real folder. `loadsThere` when the tool loads it
@@ -8985,7 +9056,7 @@ ${failures.join("\n")}`, 1e4);
       },
       {
         note,
-        keptIn: keptIn ? { kind: "project", id: keptIn.project.id } : keptInGlobal ? { kind: "global" } : { kind: "folder", path: (0, import_path20.dirname)(mod.realPath) },
+        keptIn: keptIn ? { kind: "project", id: keptIn.project.id } : keptInGlobal ? { kind: "global" } : { kind: "folder", path: (0, import_path21.dirname)(mod.realPath) },
         userScope: offerGlobal ? {
           present: isModGlobal(mod, tool),
           action: `list "${mod.name}" in CLAUDE_CODE_PLUGIN_DIRS (through a link in ${FINISHED_MODS_DIR} if it's kept elsewhere)`,
@@ -9021,7 +9092,7 @@ ${failures.join("\n")}`, 1e4);
     };
     if (filePath) {
       try {
-        const stat = (0, import_fs20.statSync)(filePath);
+        const stat = (0, import_fs21.statSync)(filePath);
         prop("File", `${formatBytes(stat.size)} \xB7 ${this.modFileContent.length.toLocaleString()} chars \xB7 modified ${formatDate(stat.mtimeMs)}`);
       } catch (e) {
       }
@@ -9133,7 +9204,7 @@ ${failures.join("\n")}`, 1e4);
     if (!this.unregisteredRepoCache.has(realPath)) {
       const caches = this.getSettings().tools.flatMap((t) => {
         var _a2;
-        return [...(_a2 = t.pluginsPaths) != null ? _a2 : [], ...t.pluginsRegistry ? [(0, import_path20.dirname)(t.pluginsRegistry)] : []];
+        return [...(_a2 = t.pluginsPaths) != null ? _a2 : [], ...t.pluginsRegistry ? [(0, import_path21.dirname)(t.pluginsRegistry)] : []];
       });
       this.unregisteredRepoCache.set(realPath, unregisteredRepoFor(realPath, this.getAllProjects(), caches));
     }
@@ -9142,7 +9213,7 @@ ${failures.join("\n")}`, 1e4);
   /** Card form of the unregistered-repo notice: one icon in the footer, beside the link icon,
    *  that both says so and adds the repo. */
   renderAddRepoButton(container, repo, toolId) {
-    const label = `From "${(0, import_path20.basename)(repo)}", a repo that isn't in your workspaces. Click to add it.`;
+    const label = `From "${(0, import_path21.basename)(repo)}", a repo that isn't in your workspaces. Click to add it.`;
     const btn = container.createEl("button", { cls: "skillmanager-icon-btn skillmanager-add-repo-btn", attr: { "aria-label": label } });
     (0, import_obsidian16.setIcon)(btn, "folder-plus");
     btn.addEventListener("pointerdown", (evt) => evt.stopPropagation());
@@ -9161,7 +9232,7 @@ ${failures.join("\n")}`, 1e4);
     (0, import_obsidian16.setIcon)(banner.createSpan({ cls: "skillmanager-update-banner-icon" }), "folder-git-2");
     const text = banner.createDiv({ cls: "skillmanager-update-banner-text" });
     text.createDiv({ cls: "skillmanager-update-banner-title", text: "Repo not in your workspaces" });
-    text.createDiv({ cls: "skillmanager-update-banner-meta", text: `Add "${(0, import_path20.basename)(repo)}" to see everything it holds.` });
+    text.createDiv({ cls: "skillmanager-update-banner-meta", text: `Add "${(0, import_path21.basename)(repo)}" to see everything it holds.` });
     const btn = banner.createEl("button", { cls: "mod-cta", text: "Add to workspaces" });
     this.isolateReviewAction(btn, () => void this.addRepoWorkspace(repo, toolId));
   }
@@ -9172,9 +9243,9 @@ ${failures.join("\n")}`, 1e4);
     const path = tildify(repo);
     const existing = this.getSettings().projectWorkspaces.find((p) => samePathKey(expandHome2(p.path)) === samePathKey(repo));
     await this.upsertProject(
-      existing ? { ...existing, sourceRepoToolId: (_a = existing.sourceRepoToolId) != null ? _a : toolId } : { id: `proj-${Date.now()}`, name: (0, import_path20.basename)(repo), path, sourceRepoToolId: toolId }
+      existing ? { ...existing, sourceRepoToolId: (_a = existing.sourceRepoToolId) != null ? _a : toolId } : { id: `proj-${Date.now()}`, name: (0, import_path21.basename)(repo), path, sourceRepoToolId: toolId }
     );
-    new import_obsidian16.Notice(`Added "${(0, import_path20.basename)(repo)}" to your workspaces.`);
+    new import_obsidian16.Notice(`Added "${(0, import_path21.basename)(repo)}" to your workspaces.`);
     this.render();
   }
   /** Keeps a mod taken out of CLAUDE_CODE_PLUGIN_DIRS on the Mods page (see scanMods'
@@ -9224,7 +9295,7 @@ ${failures.join("\n")}`, 1e4);
     const tool = this.getSettings().tools.find((t) => t.id === mod.toolId);
     if (!(tool == null ? void 0 : tool.pluginsSettingsPath))
       return;
-    const target = (0, import_path20.join)(expandHome2(FINISHED_MODS_DIR), (0, import_path20.basename)(mod.path));
+    const target = (0, import_path21.join)(expandHome2(FINISHED_MODS_DIR), (0, import_path21.basename)(mod.path));
     new ConfirmModal(
       this.app,
       `Promote "${mod.name}"?`,
@@ -9276,7 +9347,7 @@ ${failures.join("\n")}`, 1e4);
   }
   isSymlinkPath(path) {
     try {
-      return (0, import_fs20.lstatSync)(path).isSymbolicLink();
+      return (0, import_fs21.lstatSync)(path).isSymbolicLink();
     } catch (e) {
       return false;
     }
@@ -9301,7 +9372,7 @@ ${failures.join("\n")}`, 1e4);
             setPluginDirListed(tool, mod.path, false);
           try {
             if (isSymlink)
-              (0, import_fs20.unlinkSync)(mod.path);
+              (0, import_fs21.unlinkSync)(mod.path);
             else
               await this.trashPath(mod.path);
           } catch (e) {
@@ -9394,7 +9465,7 @@ ${failures.join("\n")}`, 1e4);
       } else {
         clone = this.latestRepoClone(source.repoUrl, source.ref, latest);
       }
-      const newRoot = source.subpath ? (0, import_path20.join)(clone.dir, source.subpath) : clone.dir;
+      const newRoot = source.subpath ? (0, import_path21.join)(clone.dir, source.subpath) : clone.dir;
       if (!isModFolder(newRoot))
         throw new Error(`"${source.subpath || "The repo root"}" is no longer a mod in this repo.`);
       const files = changedModFiles(mod.path, newRoot);
@@ -9812,7 +9883,7 @@ ${failures.join("\n")}`, 1e4);
           return;
       } catch (e) {
       }
-      if (!(0, import_fs20.existsSync)(path))
+      if (!(0, import_fs21.existsSync)(path))
         return;
     }
     const shell = this.electronShell();
@@ -9826,15 +9897,15 @@ ${failures.join("\n")}`, 1e4);
    *  link anyway), and a symlinked flat file is overwritten in place, same as before. Throws
    *  without touching anything if the trash isn't reachable. */
   async replaceUnit(source, target, isDirectory) {
-    if ((0, import_fs20.existsSync)(target)) {
-      const isLink2 = (0, import_fs20.lstatSync)(target).isSymbolicLink();
+    if ((0, import_fs21.existsSync)(target)) {
+      const isLink2 = (0, import_fs21.lstatSync)(target).isSymbolicLink();
       if (isLink2 && isDirectory) {
-        (0, import_fs20.unlinkSync)(target);
+        (0, import_fs21.unlinkSync)(target);
       } else if (!isLink2) {
         await this.trashPath(target);
       }
     }
-    (0, import_fs20.cpSync)(source, target, isDirectory ? { recursive: true, filter: skipGitDir } : void 0);
+    (0, import_fs21.cpSync)(source, target, isDirectory ? { recursive: true, filter: skipGitDir } : void 0);
   }
   fileManagerLabel() {
     if (process.platform === "darwin")
@@ -9874,7 +9945,7 @@ ${failures.join("\n")}`, 1e4);
       new import_obsidian16.Notice("Can't open files from this device, try Obsidian's desktop app.");
       return;
     }
-    const folderPath = (0, import_path20.dirname)(filePath);
+    const folderPath = (0, import_path21.dirname)(filePath);
     const errorText = await shell.openPath(folderPath);
     if (errorText)
       new import_obsidian16.Notice(`Couldn't open ${folderPath}: ${errorText}`);
@@ -10057,7 +10128,7 @@ ${failures.join("\n")}`, 1e4);
    *  correctly-configured tool with zero skills yet is still "detected." */
   toolIsDetected(tool) {
     var _a, _b, _c;
-    return Object.values(tool.paths).some((p) => p && (0, import_fs20.existsSync)(expandHome2(p))) || ((_a = tool.ruleAdditionalPaths) != null ? _a : []).some((e) => e.path.trim() && (0, import_fs20.existsSync)(expandHome2(e.path.trim()))) || (tool.mcpConfigPath ? (0, import_fs20.existsSync)(expandHome2(tool.mcpConfigPath)) : false) || (tool.pluginsRegistry ? (0, import_fs20.existsSync)(expandHome2(tool.pluginsRegistry)) : false) || ((_b = tool.pluginsPaths) != null ? _b : []).some((p) => p && (0, import_fs20.existsSync)(expandHome2(p))) || (((_c = tool.memoryPath) == null ? void 0 : _c.trim()) ? (0, import_fs20.existsSync)(expandHome2(tool.memoryPath.trim())) : false);
+    return Object.values(tool.paths).some((p) => p && (0, import_fs21.existsSync)(expandHome2(p))) || ((_a = tool.ruleAdditionalPaths) != null ? _a : []).some((e) => e.path.trim() && (0, import_fs21.existsSync)(expandHome2(e.path.trim()))) || (tool.mcpConfigPath ? (0, import_fs21.existsSync)(expandHome2(tool.mcpConfigPath)) : false) || (tool.pluginsRegistry ? (0, import_fs21.existsSync)(expandHome2(tool.pluginsRegistry)) : false) || ((_b = tool.pluginsPaths) != null ? _b : []).some((p) => p && (0, import_fs21.existsSync)(expandHome2(p))) || (((_c = tool.memoryPath) == null ? void 0 : _c.trim()) ? (0, import_fs21.existsSync)(expandHome2(tool.memoryPath.trim())) : false);
   }
   toolMatchesStatusFilter(tool) {
     switch (this.toolStatusFilter) {
@@ -10181,7 +10252,7 @@ ${failures.join("\n")}`, 1e4);
    *  typed value into the absolute path to check; return null to skip checking. Fires on blur
    *  (the "change" event), not per keystroke — a rescan() follows every edit, and that's real
    *  filesystem work, not something to trigger on every character typed. */
-  renderToolPathField(container, label, value, placeholder, resolve6, onChange) {
+  renderToolPathField(container, label, value, placeholder, resolve7, onChange) {
     const row = container.createDiv({ cls: "skillmanager-toolpath-row" });
     row.createSpan({ text: label, cls: "skillmanager-toolpath-label" });
     const input = row.createEl("input", { type: "text", cls: "skillmanager-toolpath-input", attr: { placeholder } });
@@ -10195,8 +10266,8 @@ ${failures.join("\n")}`, 1e4);
         status.className = "skillmanager-path-status";
         return;
       }
-      const resolved = resolve6(trimmed);
-      const found = resolved !== null && (0, import_fs20.existsSync)(resolved);
+      const resolved = resolve7(trimmed);
+      const found = resolved !== null && (0, import_fs21.existsSync)(resolved);
       status.setText(found ? "found" : "not found");
       status.title = resolved != null ? resolved : "";
       status.className = `skillmanager-path-status ${found ? "is-found" : "is-missing"}`;
@@ -10218,7 +10289,7 @@ ${failures.join("\n")}`, 1e4);
     var _a;
     const entries = (_a = scope === "global" ? tool.ruleAdditionalPaths : tool.ruleAdditionalProjectPaths) != null ? _a : [];
     const vaultPath = this.vaultPath();
-    const resolve6 = (raw) => scope === "global" ? expandHome2(raw) : vaultPath ? (0, import_path20.join)(vaultPath, raw) : null;
+    const resolve7 = (raw) => scope === "global" ? expandHome2(raw) : vaultPath ? (0, import_path21.join)(vaultPath, raw) : null;
     const commit = (next) => {
       const trimmed = next.filter((e) => e.path.trim());
       if (scope === "global") {
@@ -10255,8 +10326,8 @@ ${failures.join("\n")}`, 1e4);
           status.className = "skillmanager-path-status";
           return;
         }
-        const resolved = resolve6(trimmedVal);
-        const found = resolved !== null && (0, import_fs20.existsSync)(resolved);
+        const resolved = resolve7(trimmedVal);
+        const found = resolved !== null && (0, import_fs21.existsSync)(resolved);
         status.setText(found ? "found" : "not found");
         status.title = resolved != null ? resolved : "";
         status.className = `skillmanager-path-status ${found ? "is-found" : "is-missing"}`;
@@ -10367,7 +10438,7 @@ ${failures.join("\n")}`, 1e4);
         TYPE_LABELS[type],
         (_f = (_e = tool.projectPaths) == null ? void 0 : _e[type]) != null ? _f : "",
         globalPath ? toProjectRelative(globalPath) : "(not scanned globally)",
-        (raw) => vaultPath ? (0, import_path20.join)(vaultPath, raw) : null,
+        (raw) => vaultPath ? (0, import_path21.join)(vaultPath, raw) : null,
         (value) => {
           var _a2;
           if (value.trim()) {
@@ -10389,7 +10460,7 @@ ${failures.join("\n")}`, 1e4);
       "Memories",
       (_g = tool.projectMemoryPath) != null ? _g : "",
       ".example/memory",
-      (raw) => vaultPath ? (0, import_path20.join)(vaultPath, raw) : null,
+      (raw) => vaultPath ? (0, import_path21.join)(vaultPath, raw) : null,
       (value) => {
         if (value.trim())
           tool.projectMemoryPath = value.trim();
@@ -10422,7 +10493,7 @@ ${failures.join("\n")}`, 1e4);
       "Project config",
       (_i = tool.projectMcpConfigPath) != null ? _i : "",
       ".example/mcp.json",
-      (raw) => vaultPath ? (0, import_path20.join)(vaultPath, raw) : null,
+      (raw) => vaultPath ? (0, import_path21.join)(vaultPath, raw) : null,
       (value) => {
         if (value.trim())
           tool.projectMcpConfigPath = value.trim();
@@ -11131,7 +11202,7 @@ ${failures.join("\n")}`, 1e4);
   async quickCheckForUpdate(item, btn) {
     btn.disabled = true;
     btn.addClass("is-syncing");
-    await new Promise((resolve6) => window.setTimeout(resolve6, 0));
+    await new Promise((resolve7) => window.setTimeout(resolve7, 0));
     try {
       const latest = remoteHeadCommit(item.sourceRepo, item.sourceRef || void 0);
       if (latest === item.sourceCommit) {
@@ -11266,7 +11337,7 @@ ${failures.join("\n")}`, 1e4);
       return false;
     const tool = this.getSettings().tools.find((t) => t.id === item.tool);
     const dir = tool ? resolveToolDir(tool, item.type, project) : null;
-    return !dir || !item.sourcePath.startsWith(dir + import_path20.sep);
+    return !dir || !item.sourcePath.startsWith(dir + import_path21.sep);
   }
   isSymlinkedItem(item) {
     return item.realPath !== item.sourcePath;
@@ -11277,7 +11348,7 @@ ${failures.join("\n")}`, 1e4);
   isBrokenSymlink(item) {
     if (item.projectId === null)
       return false;
-    return this.brokenSymlinks.some((link) => link.path === item.sourcePath || link.path === (0, import_path20.dirname)(item.sourcePath));
+    return this.brokenSymlinks.some((link) => link.path === item.sourcePath || link.path === (0, import_path21.dirname)(item.sourcePath));
   }
   /** A small inline "link" icon for a dashboard row's name, only rendered when the item is a
    *  symlink — lets Prune/Overlap rows (and an overlap's open panel) tell two identically-named
@@ -11332,7 +11403,7 @@ ${failures.join("\n")}`, 1e4);
           continue;
         let raw;
         try {
-          raw = (0, import_fs20.readFileSync)(item.sourcePath, "utf-8");
+          raw = (0, import_fs21.readFileSync)(item.sourcePath, "utf-8");
         } catch (e) {
           continue;
         }
@@ -11360,7 +11431,7 @@ ${failures.join("\n")}`, 1e4);
    *  project card retained for the dangling link itself (see rescan's retainedBrokenIds). */
   itemForBrokenLink(link, disabledSource) {
     var _a;
-    return (_a = disabledSource != null ? disabledSource : this.items.find((item) => item.sourcePath === link.path || (0, import_path20.dirname)(item.sourcePath) === link.path)) != null ? _a : null;
+    return (_a = disabledSource != null ? disabledSource : this.items.find((item) => item.sourcePath === link.path || (0, import_path21.dirname)(item.sourcePath) === link.path)) != null ? _a : null;
   }
   integrityDisregardKey(item, issues) {
     return `integrity:${item.entryId}:${issues.join("|")}`;
@@ -11669,7 +11740,7 @@ ${failures.join("\n")}`, 1e4);
         key: this.brokenSymlinkDisregardKey(link),
         renderName: (nameRow) => {
           (0, import_obsidian16.setIcon)(nameRow.createSpan({ cls: "skillmanager-dash-row-icon" }), TYPE_ICONS[link.type]);
-          nameRow.createSpan({ text: (0, import_path20.basename)(link.path).replace(/\.md$/i, "") });
+          nameRow.createSpan({ text: (0, import_path21.basename)(link.path).replace(/\.md$/i, "") });
         },
         meta: `\u2192 ${tildePath(link.targetPath)}`
       }))
@@ -11795,7 +11866,7 @@ ${failures.join("\n")}`, 1e4);
   }
   modHealthName(issue) {
     if (issue.kind === "missing-dir" || issue.kind === "not-a-plugin")
-      return (0, import_path20.basename)(issue.path);
+      return (0, import_path21.basename)(issue.path);
     return issue.kind === "duplicate" ? issue.name : issue.mod.name;
   }
   modHealthProblem(issue) {
@@ -12190,7 +12261,7 @@ ${failures.join("\n")}`, 1e4);
         key: `broken:${this.brokenSymlinkDisregardKey(link)}`,
         renderName: (el) => {
           (0, import_obsidian16.setIcon)(el.createSpan({ cls: "skillmanager-dash-row-icon" }), TYPE_ICONS[link.type]);
-          el.createSpan({ text: (0, import_path20.basename)(link.path).replace(/\.md$/i, "") });
+          el.createSpan({ text: (0, import_path21.basename)(link.path).replace(/\.md$/i, "") });
         },
         problem: disabledSource ? "Points to an item you disabled. Enable it and the link works again." : "Points to a file or folder that no longer exists.",
         tone: disabledSource ? "warn" : "danger",
@@ -12328,7 +12399,7 @@ ${failures.join("\n")}`, 1e4);
     let mtimeMs = (_a = metric == null ? void 0 : metric.mtimeMs) != null ? _a : 0;
     if (!metric) {
       try {
-        mtimeMs = (0, import_fs20.statSync)(item.sourcePath).mtimeMs;
+        mtimeMs = (0, import_fs21.statSync)(item.sourcePath).mtimeMs;
       } catch (e) {
         mtimeMs = 0;
       }
@@ -12791,7 +12862,7 @@ ${failures.join("\n")}`, 1e4);
     crumb(item.name, !fileOpenFromTree, fileOpenFromTree ? () => this.backToTree() : void 0);
     if (fileOpenFromTree && this.selectedFilePath) {
       sep9();
-      crumb((0, import_path20.basename)(this.selectedFilePath), true);
+      crumb((0, import_path21.basename)(this.selectedFilePath), true);
     }
   }
   /** Title + type pill + edit action, the tool line under it, then (once a file is open) the
@@ -12806,12 +12877,12 @@ ${failures.join("\n")}`, 1e4);
     const section = panel.createDiv({ cls: "skillmanager-detail-head" });
     const header = section.createDiv({ cls: "skillmanager-detail-header" });
     header.createEl("h3", {
-      text: isReviewing ? `${(review == null ? void 0 : review.mode) === "restore" ? "Restore" : "Update"} "${item.name}"` : filePath && !isManifest ? (0, import_path20.basename)(filePath) : item.name,
+      text: isReviewing ? `${(review == null ? void 0 : review.mode) === "restore" ? "Restore" : "Update"} "${item.name}"` : filePath && !isManifest ? (0, import_path21.basename)(filePath) : item.name,
       cls: "skillmanager-detail-title"
     });
     header.createSpan({ text: this.itemTypeLabel(item), cls: "skillmanager-detail-type-pill" });
     if (!isReviewing)
-      this.renderDetailActions(header.createDiv({ cls: "skillmanager-detail-actions" }), item, !!filePath);
+      this.renderDetailActions(header.createDiv({ cls: "skillmanager-detail-actions" }), item, !!filePath && !isImageFile(filePath));
     const toolInfo = this.toolLabel(item);
     const toolLine = section.createDiv({ cls: "skillmanager-detail-tool" });
     this.renderIcon(toolLine.createSpan({ cls: "skillmanager-detail-tool-icon" }), toolInfo.icon, toolInfo.svgIcon);
@@ -12870,7 +12941,7 @@ ${item.description}`.length),
       callout(formatTokens(stripFrontmatter(this.detailContent).length), "When used", "Estimated instruction-body tokens loaded when this skill or agent is invoked.");
     } else if (isManifest) {
       callout("Tool-dependent", "Context", "Commands and rules have tool-specific loading behavior. Their context cost is not estimated yet.");
-    } else {
+    } else if (!isImageFile(filePath)) {
       callout(formatTokens(this.detailContent.length), "File tokens", "Estimated tokens in this file. This is a source-size estimate, not necessarily per-turn context.");
     }
     const key = isManifest ? this.usageHistoryKey(item) : null;
@@ -12930,7 +13001,7 @@ ${item.description}`.length),
     let modified = Date.now();
     let fileSize = 0;
     try {
-      const stat = (0, import_fs20.statSync)(filePath);
+      const stat = (0, import_fs21.statSync)(filePath);
       fileSize = stat.size;
       modified = stat.mtimeMs;
     } catch (e) {
@@ -12961,7 +13032,8 @@ ${item.description}`.length),
         }
       }
     }
-    prop("File", text(`${formatBytes(fileSize)} \xB7 ${this.detailContent.length.toLocaleString()} chars \xB7 modified ${formatDate(modified)}`));
+    const chars = isImageFile(filePath) ? "" : ` \xB7 ${this.detailContent.length.toLocaleString()} chars`;
+    prop("File", text(`${formatBytes(fileSize)}${chars} \xB7 modified ${formatDate(modified)}`));
     prop("Path", text(filePath), void 0, "is-mono");
     if (isManifest && item.realPath !== item.sourcePath)
       prop("Symlinked from", text(item.realPath), void 0, "is-mono");
@@ -13003,7 +13075,7 @@ ${item.description}`.length),
   historyLabel(item, entry) {
     switch (entry.kind) {
       case "edit":
-        return `Before edit to ${entry.relPath || (0, import_path20.basename)(item.sourcePath)}`;
+        return `Before edit to ${entry.relPath || (0, import_path21.basename)(item.sourcePath)}`;
       case "update":
         return entry.toCommit ? `Before GitHub update to ${entry.toCommit.slice(0, 7)}` : "Before GitHub update";
       case "restore-installed":
@@ -13073,10 +13145,10 @@ ${item.description}`.length),
     if (selected.scope === "unit") {
       files = changedUnitFiles(unit.path, history.contentPath(selected), unit.isDirectory);
     } else {
-      const currentPath = selected.relPath ? (0, import_path20.join)(unit.path, selected.relPath) : unit.path;
+      const currentPath = selected.relPath ? (0, import_path21.join)(unit.path, selected.relPath) : unit.path;
       const versionPath = history.contentPath(selected);
-      const same = (0, import_fs20.existsSync)(currentPath) && (0, import_fs20.readFileSync)(currentPath).equals((0, import_fs20.readFileSync)(versionPath));
-      files = same ? [] : [{ file: selected.relPath || (0, import_path20.basename)(unit.path), status: (0, import_fs20.existsSync)(currentPath) ? "modified" : "added", oldPath: currentPath, newPath: versionPath }];
+      const same = (0, import_fs21.existsSync)(currentPath) && (0, import_fs21.readFileSync)(currentPath).equals((0, import_fs21.readFileSync)(versionPath));
+      files = same ? [] : [{ file: selected.relPath || (0, import_path21.basename)(unit.path), status: (0, import_fs21.existsSync)(currentPath) ? "modified" : "added", oldPath: currentPath, newPath: versionPath }];
     }
     const backToVersions = () => {
       view.selectedId = null;
@@ -13262,7 +13334,7 @@ ${item.description}`.length),
     checkBtn.disabled = true;
     this.setSourceBtnContent(checkBtn, "loader-2", "Checking\u2026");
     checkBtn.addClass("is-syncing");
-    await new Promise((resolve6) => window.setTimeout(resolve6, 0));
+    await new Promise((resolve7) => window.setTimeout(resolve7, 0));
     try {
       const latest = remoteHeadCommit(item.sourceRepo, item.sourceRef || void 0);
       if (latest === item.sourceCommit) {
@@ -13309,8 +13381,8 @@ ${item.description}`.length),
         clone = this.latestClone(item, latest);
       }
       const subpath = (_a = item.sourceSubpath) != null ? _a : "";
-      const newRoot = subpath ? (0, import_path20.join)(clone.dir, subpath) : clone.dir;
-      if (!(0, import_fs20.existsSync)(newRoot)) {
+      const newRoot = subpath ? (0, import_path21.join)(clone.dir, subpath) : clone.dir;
+      if (!(0, import_fs21.existsSync)(newRoot)) {
         throw new Error(`"${subpath}" no longer exists in this repo.`);
       }
       const unit = linkableUnit(item.sourcePath);
@@ -13418,8 +13490,8 @@ ${item.description}`.length),
     try {
       clone = this.latestClone(item);
       const subpath = (_a = item.sourceSubpath) != null ? _a : "";
-      const newRoot = subpath ? (0, import_path20.join)(clone.dir, subpath) : clone.dir;
-      if (!(0, import_fs20.existsSync)(newRoot)) {
+      const newRoot = subpath ? (0, import_path21.join)(clone.dir, subpath) : clone.dir;
+      if (!(0, import_fs21.existsSync)(newRoot)) {
         throw new Error(`"${subpath}" no longer exists in this repo.`);
       }
       const unit = linkableUnit(item.sourcePath);
@@ -13488,7 +13560,7 @@ ${item.description}`.length),
     for (let i = 0; i < tracked.length; i++) {
       const item = tracked[i];
       onProgress == null ? void 0 : onProgress(i + 1, total);
-      await new Promise((resolve6) => window.setTimeout(resolve6, 0));
+      await new Promise((resolve7) => window.setTimeout(resolve7, 0));
       try {
         const key = this.checkCloneKey(item);
         let latest = heads.get(key);
@@ -13503,9 +13575,9 @@ ${item.description}`.length),
         }
         const clone = this.latestClone(item, latest);
         const subpath = (_a = item.sourceSubpath) != null ? _a : "";
-        const newRoot = subpath ? (0, import_path20.join)(clone.dir, subpath) : clone.dir;
+        const newRoot = subpath ? (0, import_path21.join)(clone.dir, subpath) : clone.dir;
         const unit = linkableUnit(item.sourcePath);
-        const changed = (0, import_fs20.existsSync)(newRoot) ? changedUnitFiles(unit.path, newRoot, unit.isDirectory).length : -1;
+        const changed = (0, import_fs21.existsSync)(newRoot) ? changedUnitFiles(unit.path, newRoot, unit.isDirectory).length : -1;
         if (changed === 0) {
           await this.store.update(item.entryId, { sourceCommit: clone.commit });
           this.syncStatus.set(item.entryId, "current");
@@ -13528,7 +13600,7 @@ ${item.description}`.length),
       const source = this.modSourceFor(mod);
       const id = this.modHistoryId(mod);
       onProgress == null ? void 0 : onProgress(tracked.length + i + 1, total);
-      await new Promise((resolve6) => window.setTimeout(resolve6, 0));
+      await new Promise((resolve7) => window.setTimeout(resolve7, 0));
       try {
         const key = this.repoCloneKey(source.repoUrl, source.ref);
         let latest = heads.get(key);
@@ -13542,7 +13614,7 @@ ${item.description}`.length),
           continue;
         }
         const clone = this.latestRepoClone(source.repoUrl, source.ref, latest);
-        const newRoot = source.subpath ? (0, import_path20.join)(clone.dir, source.subpath) : clone.dir;
+        const newRoot = source.subpath ? (0, import_path21.join)(clone.dir, source.subpath) : clone.dir;
         const changed = isModFolder(newRoot) ? changedModFiles(mod.path, newRoot).length : -1;
         if (changed === 0) {
           await this.setModSourceCommit(mod, clone.commit);
@@ -13611,7 +13683,7 @@ ${item.description}`.length),
     for (let i = 0; i < stale.length; i++) {
       const item = stale[i];
       btn.setText(`Updating ${i + 1}/${stale.length}\u2026`);
-      await new Promise((resolve6) => window.setTimeout(resolve6, 0));
+      await new Promise((resolve7) => window.setTimeout(resolve7, 0));
       try {
         const changed = await this.silentUpdateItem(item);
         this.syncStatus.set(item.entryId, "current");
@@ -13671,7 +13743,7 @@ ${item.description}`.length),
     if (this.detailLoadedFor === loadKey)
       return;
     try {
-      this.detailContent = (0, import_fs20.readFileSync)(filePath, "utf-8");
+      this.detailContent = isImageFile(filePath) ? "" : (0, import_fs21.readFileSync)(filePath, "utf-8");
     } catch (e) {
       this.detailContent = "";
       new import_obsidian16.Notice("Could not read file: " + errorMessage(e));
@@ -13682,6 +13754,12 @@ ${item.description}`.length),
   renderFileBody(panel, item, filePath) {
     const isManifest = filePath === item.sourcePath;
     const body = panel.createDiv({ cls: "skillmanager-detail-body" });
+    if (isImageFile(filePath)) {
+      const url = localImageResolver((0, import_path21.dirname)(filePath), import_obsidian16.Platform.resourcePathPrefix)(filePath);
+      if (url)
+        body.createDiv({ cls: "skillmanager-image-preview" }).createEl("img", { attr: { src: url, alt: (0, import_path21.basename)(filePath) } });
+      return;
+    }
     if (this.detailEditing) {
       const editWrap = body.createDiv({ cls: "skillmanager-edit-wrap" });
       const textarea = editWrap.createEl("textarea", {
@@ -13700,7 +13778,7 @@ ${item.description}`.length),
           try {
             const unitPath = linkableUnit(item.sourcePath).path;
             this.trySnapshot((h) => h.snapshotFile(item.entryId, unitPath, filePath, "edit", textarea.value));
-            (0, import_fs20.writeFileSync)(filePath, textarea.value, "utf-8");
+            (0, import_fs21.writeFileSync)(filePath, textarea.value, "utf-8");
             this.detailContent = textarea.value;
             if (isManifest) {
               const meta = parseSourceMeta(textarea.value);
@@ -13758,14 +13836,16 @@ ${item.description}`.length),
         cls: "markdown-preview-view markdown-rendered node-insert-event is-readable-line-width allow-fold-headings allow-fold-lists show-indentation-guide skillmanager-markdown-preview"
       });
       const sizer = readingView.createDiv({ cls: "markdown-preview-sizer markdown-preview-section" });
-      void import_obsidian16.MarkdownRenderer.render(
-        this.app,
-        stripFrontmatter(this.detailContent),
-        sizer,
-        filePath,
-        this.markdownComponent
-      );
+      this.renderMarkdown(stripFrontmatter(this.detailContent), sizer, filePath, localImageResolver((0, import_path21.dirname)(filePath), import_obsidian16.Platform.resourcePathPrefix));
     }
+  }
+  /** MarkdownRenderer.render, then repoint relative images at the files beside the source
+   *  (see fixRelativeImages): the source lives outside the vault, so Obsidian can't find them. */
+  renderMarkdown(source, el, sourcePath, resolveImage) {
+    void import_obsidian16.MarkdownRenderer.render(this.app, source, el, sourcePath, this.markdownComponent).then(() => {
+      if (resolveImage)
+        fixRelativeImages(el, resolveImage);
+    });
   }
   /** Tag chips, each with its own remove button, plus a "+ tag" affordance that swaps itself for
    *  an inline input. Shown in the properties panel (see renderDetailProperties) rather than the old
@@ -14561,7 +14641,7 @@ var SkillManagerPlugin = class extends import_obsidian19.Plugin {
           stale++;
       } catch (e) {
       }
-      await new Promise((resolve6) => window.setTimeout(resolve6, 0));
+      await new Promise((resolve7) => window.setTimeout(resolve7, 0));
     }
     if (stale > 0)
       new import_obsidian19.Notice(`${stale} skill${stale === 1 ? "" : "s"} ${stale === 1 ? "has" : "have"} an update available.`);
