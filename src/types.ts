@@ -824,6 +824,21 @@ export const DEFAULT_TOOLS: ToolConfig[] = [
     singleFileRule: true,
   },
   {
+    id: "rovo-cli",
+    name: "Rovo CLI",
+    icon: "orbit",
+    paths: { skill: "~/.rovo/skills" },
+    // The migration guide confirms the personal folder only. Skip the inferred project path.
+    projectPaths: { skill: "" },
+  },
+  {
+    id: "rovo-dev-cli",
+    name: "Rovo Dev CLI",
+    icon: "terminal",
+    // Shared already covers the other supported location, ~/.agents/skills.
+    paths: { skill: "~/.rovodev/skills" },
+  },
+  {
     // Cross-tool shared library convention (~/.agents/skills/). No project-local equivalent:
     // project folders symlink INTO this directory instead of having their own copy.
     id: "global",

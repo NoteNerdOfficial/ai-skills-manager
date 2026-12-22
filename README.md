@@ -47,7 +47,7 @@ AI Skills Manager works directly on the real folders each tool reads. It doesn't
 ## Features
 
 **One library, every tool**
-Scans the real, tool-specific folders for skills, agents, commands, and rules across 15 coding tools out of the box (see the table below), plus the cross-tool `~/.agents/skills` shared convention, at both the global (home directory) level and per-project. Every path is editable in Settings if a tool changes its layout or you use a nonstandard setup.
+Scans the real, tool-specific folders for skills, agents, commands, and rules across 17 coding tools out of the box (see the table below), plus the cross-tool `~/.agents/skills` shared convention, at both the global (home directory) level and per-project. Every path is editable in Settings if a tool changes its layout or you use a nonstandard setup.
 
 **Enable/disable that actually works**
 Toggling an item physically moves it into (or out of) a sibling disabled folder next to it. It's symlink-aware, so a project-linked item stays correctly linked either way. The tool genuinely stops seeing it, rather than a checkbox that only lives in the plugin's own memory.
@@ -183,11 +183,15 @@ Health flags mods that won't load as intended: a `CLAUDE_CODE_PLUGIN_DIRS` entry
 | Windsurf | ✓ | | | ✓ |
 | Goose | ✓ | | | |
 | Hermes | ✓ | | | |
+| Rovo CLI | ✓ | | | |
+| Rovo Dev CLI | ✓ | | | |
 | Pi | ✓ | | | ✓ |
 | Gemini CLI | | | ✓ | |
 | Roo Code | | | | ✓ |
 | Continue | | | ✓ | ✓ |
 | Shared (`~/.agents/skills`) | ✓ | | | |
+
+[Rovo CLI](https://community.atlassian.com/forums/discussion/3315222/introducing-rovo-cli-beta) scans personal skills in `~/.rovo/skills`. [Rovo Dev CLI](https://support.atlassian.com/rovo/docs/extend-rovo-dev-cli-with-agent-skills/) uses `~/.rovodev/skills` and the project's `.rovodev/skills`. Skills in `~/.agents/skills` appear under Shared.
 
 Rules is a mix of directories of many rule files (e.g. Cursor's `.cursor/rules/`) and single instructions files that are scanned and toggled as one item (e.g. Claude Code's `CLAUDE.md`, Codex's `AGENTS.md`, Antigravity's `GEMINI.md` and `AGENTS.md`, Pi's `AGENTS.md`). Codex's `AGENTS.md` files are persistent instructions, not Claude-style auto-memory files; no Codex memory directory is assumed by default.
 

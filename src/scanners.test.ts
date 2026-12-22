@@ -1,7 +1,7 @@
 import { realpathSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "fs";
-import { tmpdir } from "os";
+import { homedir, tmpdir } from "os";
 import { delimiter, join } from "path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DISABLED_DIRNAME, DISABLED_SUFFIX, installModFolder, promoteDevMod, setPluginDirListed, setPluginEnabled, toggleItemEnabled } from "./itemToggle";
 import { isModGlobal, setModGlobal } from "./projectLink";
 import { addRepoLinkTargets, makeEntryId, scanAllPlugins, scanMods, scanAllTools, scanBrokenSymlinks, scanProject, scanTool, stableEntryPath } from "./scanners";
@@ -416,6 +416,53 @@ describe("install-side entryId", () => {
 
     expect(ids.has(makeEntryId("test", "skill", null, null, "pdf-editing", stableEntryPath(manifest)))).toBe(true);
     expect(ids.has(makeEntryId("test", "command", null, null, "deploy", stableEntryPath(command)))).toBe(true);
+  });
+});
+
+describe("Rovo skill scanning", () => {
+  let root: string;
+  const tools = DEFAULT_TOOLS.filter((tool) => ["rovo-cli", "rovo-dev-cli", "global"].includes(tool.id));
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "skillmanager-rovo-"));
+    vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
+    expect(homedir()).toBe(root);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function writeSkill(base: string, folder: string, name: string) {
+    const dir = join(base, folder, "skills", name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "SKILL.md"), `---\nname: ${name}\ndescription: Example skill\n---\n`);
+  }
+
+  it("keeps the two personal skill folders distinct and lists shared skills once", () => {
+    expect(scanAllTools(tools)).toEqual([]);
+    writeSkill(root, ".rovo", "review");
+    writeSkill(root, ".rovodev", "deploy");
+    writeSkill(root, ".agents", "shared");
+    writeFileSync(join(root, ".rovo", "skills", "README.md"), "# Notes");
+
+    expect(scanAllTools(tools).map((item) => [item.tool, item.name]).sort()).toEqual([
+      ["global", "shared"],
+      ["rovo-cli", "review"],
+      ["rovo-dev-cli", "deploy"],
+    ]);
+  });
+
+  it("only scans the documented Rovo Dev CLI project folder", () => {
+    const project = { id: "demo", name: "Demo", path: join(root, "project") };
+    writeSkill(project.path, ".rovodev", "review");
+    writeSkill(project.path, ".rovo", "unconfirmed");
+
+    expect(scanProject(tools, project)).toEqual([
+      expect.objectContaining({ tool: "rovo-dev-cli", type: "skill", name: "review", projectId: project.id }),
+    ]);
   });
 });
 
